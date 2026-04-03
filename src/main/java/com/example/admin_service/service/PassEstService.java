@@ -1,0 +1,184 @@
+package com.example.admin_service.service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.example.admin_service.dto.PassEstRequestDto;
+import com.example.admin_service.model.PassEst;
+import com.example.admin_service.repository.PassEstRepository;
+import com.example.admin_service.repository.PassTypeRepository;
+
+@Service
+public class PassEstService implements IPassEstService {
+
+    private final PassEstRepository passEstRepository;
+    private final PassTypeRepository passTypeRepository;
+    private final com.example.admin_service.repository.UserRepository userRepository;
+
+    public PassEstService(PassEstRepository passEstRepository, PassTypeRepository passTypeRepository, com.example.admin_service.repository.UserRepository userRepository) {
+        this.passEstRepository = passEstRepository;
+        this.passTypeRepository = passTypeRepository;
+        this.userRepository = userRepository;
+    }
+
+    @Override
+    public List<PassEst> getAll() {
+        return passEstRepository.findAll();
+    }
+
+    @Override
+    public PassEst getById(String id) {
+        return passEstRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pass not found"));
+    }
+
+    @Override
+    public LocalDateTime computeExpiry(String passTypeName) {
+        return addExpiryFrom(LocalDateTime.now(), passTypeName);
+    }
+
+    private LocalDateTime addExpiryFrom(LocalDateTime baseDate, String passTypeName) {
+        if (passTypeName == null) {
+            return baseDate;
+        }
+
+        return switch (passTypeName) {
+            case "Monthly Season Ticket", "College Student Concession Pass", "Point-to-Point Monthly Pass" -> baseDate.plusMonths(1);
+            case "Weekly Pass" -> baseDate.plusDays(7);
+            case "Senior Citizen Concession Pass", "Govt. Employee Travel Pass", "All India Service Pass", "Differently-Abled Pass", "Free Student Pass" -> baseDate.plusYears(1);
+            default -> baseDate;
+        };
+    }
+
+    @Override
+    public PassEst renewExpiry(String id, String passTypeName) {
+        if (id == null || id.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pass id is required for renewal");
+        }
+        if (passTypeName == null || passTypeName.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "passTypeName is required for renewal");
+        }
+        if (!passTypeRepository.existsByPassType(passTypeName)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pass type does not exist");
+        }
+
+        PassEst existing = getById(id);
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime expiry = existing.getExpiry();
+
+        LocalDateTime newExpiry;
+        if (expiry == null || !expiry.isAfter(now)) {
+            // already expired or expiring now: set from now
+            newExpiry = computeExpiry(passTypeName);
+        } else if (!expiry.isAfter(now.plusDays(15))) {
+            // within 15 days window: extend from current expiry
+            newExpiry = addExpiryFrom(expiry, passTypeName);
+        } else {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Renewal not allowed before 15 days to current expiry");
+        }
+
+        existing.setExpiry(newExpiry);
+        return passEstRepository.save(existing);
+    }
+
+    @Override
+    public PassEst createFromDto(PassEstRequestDto dto) {
+        if (dto == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pass payload is required");
+        }
+
+        String passTypeName = dto.getPassTypeName();
+        if (passTypeName == null || passTypeName.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "passTypeName is required");
+        }
+        if (!passTypeRepository.existsByPassType(passTypeName)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pass type does not exist");
+        }
+
+        if (dto.getUserId() == null || !userRepository.existsById(dto.getUserId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User with id " + dto.getUserId() + " does not exist");
+        }
+
+        PassEst passEst = new PassEst();
+        passEst.setPassId(dto.getPassId());
+        passEst.setUserId(dto.getUserId());
+        passEst.setFromLocation(dto.getFromLocation());
+        passEst.setToLocation(dto.getToLocation());
+
+        LocalDateTime now = LocalDateTime.now();
+        passEst.setCreatedAt(dto.getCreatedAt() == null ? now : dto.getCreatedAt());
+
+        LocalDateTime expectedExpiry = computeExpiry(dto.getPassTypeName());
+        if (dto.getExpiry() != null && !dto.getExpiry().isEqual(expectedExpiry)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expiry date does not match allowed range for pass type");
+        }
+        passEst.setExpiry(dto.getExpiry() == null ? expectedExpiry : dto.getExpiry());
+
+        return create(passEst);
+    }
+
+    private String normalizeNullable(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value;
+    }
+
+    @Override
+    public PassEst updateFromDto(String id, PassEstRequestDto dto) {
+        PassEst existing = getById(id);
+        existing.setPassId(dto.getPassId());
+        existing.setUserId(dto.getUserId());
+        existing.setFromLocation(normalizeNullable(dto.getFromLocation()));
+        existing.setToLocation(normalizeNullable(dto.getToLocation()));
+
+        existing.setCreatedAt(dto.getCreatedAt() == null ? existing.getCreatedAt() : dto.getCreatedAt());
+
+        LocalDateTime expectedExpiry = computeExpiry(dto.getPassTypeName());
+        if (dto.getExpiry() != null && !dto.getExpiry().isEqual(expectedExpiry)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expiry date does not match allowed range for pass type");
+        }
+        existing.setExpiry(dto.getExpiry() == null ? expectedExpiry : dto.getExpiry());
+
+        return passEstRepository.save(existing);
+    }
+
+    @Override
+    public PassEst create(PassEst passEst) {
+        if (passEst == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pass payload is required");
+        }
+
+        if (passEst.getId() == null || passEst.getId().isBlank()) {
+            passEst.setId(UUID.randomUUID().toString());
+        }
+
+        return passEstRepository.save(passEst);
+    }
+
+    @Override
+    public PassEst update(String id, PassEst update) {
+        PassEst existing = getById(id);
+
+        existing.setPassId(update.getPassId());
+        existing.setUserId(update.getUserId());
+        existing.setFromLocation(update.getFromLocation());
+        existing.setToLocation(update.getToLocation());
+        existing.setCreatedAt(update.getCreatedAt());
+        existing.setExpiry(update.getExpiry());
+
+        return passEstRepository.save(existing);
+    }
+
+    @Override
+    public void delete(String id) {
+        PassEst existing = getById(id);
+        passEstRepository.delete(existing);
+    }
+}
