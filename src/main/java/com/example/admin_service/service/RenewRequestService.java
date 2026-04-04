@@ -72,7 +72,7 @@ public class RenewRequestService implements IRenewRequestService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A renewal request is already waiting for approval");
         }
 
-        validateRenewalWindow(existingPass, passTypeName);
+        validateRenewalWindow(existingPass);
 
         RenewRequest request = new RenewRequest();
         request.setId(UUID.randomUUID().toString());
@@ -93,7 +93,7 @@ public class RenewRequestService implements IRenewRequestService {
         PassEst pass = passEstRepository.findById(request.getPassId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pass not found"));
 
-        validateRenewalWindow(pass, request.getPassTypeName());
+        validateRenewalWindow(pass);
 
         passEstService.renewExpiry(pass.getId(), request.getPassTypeName());
         request.setStatus(RenewRequestStatus.APPROVED);
@@ -111,7 +111,7 @@ public class RenewRequestService implements IRenewRequestService {
         return renewRequestRepository.save(request);
     }
 
-    private void validateRenewalWindow(PassEst existingPass, String passTypeName) {
+    private void validateRenewalWindow(PassEst existingPass) {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime expiry = existingPass.getExpiry();
 

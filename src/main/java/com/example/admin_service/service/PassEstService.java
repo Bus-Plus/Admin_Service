@@ -10,6 +10,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.example.admin_service.dto.PassEstRequestDto;
 import com.example.admin_service.model.PassEst;
+import com.example.admin_service.model.PassType;
 import com.example.admin_service.repository.PassEstRepository;
 import com.example.admin_service.repository.PassTypeRepository;
 
@@ -68,6 +69,20 @@ public class PassEstService implements IPassEstService {
         }
 
         PassEst existing = getById(id);
+        if (existing.getPassId() == null || existing.getPassId().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Stored pass record does not contain a valid pass type id");
+        }
+
+        PassType storedPassType = passTypeRepository.findById(existing.getPassId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Pass type id '" + existing.getPassId() + "' stored on this pass could not be found"));
+
+        if (!storedPassType.getPassType().equals(passTypeName)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Received passTypeName does not match the pass type stored for this pass");
+        }
+
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime expiry = existing.getExpiry();
 
