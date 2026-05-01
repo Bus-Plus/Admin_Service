@@ -34,26 +34,39 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
             String token = bearerToken.substring(7);
 
-            if (tokenProvider.validateToken(token)) {
-                    String username = tokenProvider.getUsername(token);
-                    String role = tokenProvider.getRole(token);
+            if (!tokenProvider.validateToken(token)) {
+                sendInvalidTokenResponse(response);
+                return;
+            }
 
-                    if (role != null) {
-                        String normalizedRole = role.replace("ROLE_", "").trim().toUpperCase();
-                        if ("ADMIN".equals(normalizedRole) || "SUPER_ADMIN".equals(normalizedRole) || "SUPERADMIN".equals(normalizedRole)) {
-                            String authority = "SUPERADMIN".equals(normalizedRole) ? "SUPER_ADMIN" : normalizedRole;
-                            UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                                    username,
-                                    null,
-                                    List.of(new SimpleGrantedAuthority("ROLE_" + authority))
-                            );
-                            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                            SecurityContextHolder.getContext().setAuthentication(authentication);
-                        } 
-                    }
+            String username = tokenProvider.getUsername(token);
+            String role = tokenProvider.getRole(token);
+            List<SimpleGrantedAuthority> authorities = List.of();
+
+            if (role != null && !role.isBlank()) {
+                String normalizedRole = role.replace("ROLE_", "").trim().toUpperCase();
+                if ("SUPERADMIN".equals(normalizedRole)) {
+                    normalizedRole = "SUPER_ADMIN";
                 }
+                authorities = List.of(new SimpleGrantedAuthority("ROLE_" + normalizedRole));
+            }
+
+            UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                    username,
+                    null,
+                    authorities
+            );
+            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+            SecurityContextHolder.getContext().setAuthentication(authentication);
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private void sendInvalidTokenResponse(HttpServletResponse response) throws IOException {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write("{\"error\":\"Expired or invalid token\"}");
     }
 }

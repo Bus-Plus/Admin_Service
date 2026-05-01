@@ -17,7 +17,7 @@ import com.google.cloud.firestore.CollectionReference;
 import com.google.cloud.firestore.Firestore;
 
 @RestController
-@RequestMapping("/connectivity")
+@RequestMapping("/buss")
 public class  BusRouteController{
 
     private final Firestore firestore;

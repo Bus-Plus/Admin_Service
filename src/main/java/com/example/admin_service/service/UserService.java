@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.admin_service.dto.ConductorRequestDto;
 import com.example.admin_service.model.User;
 import com.example.admin_service.repository.UserRepository;
 
@@ -59,6 +60,22 @@ public class UserService implements IUserService {
         User saved = userRepository.save(user);
 
         return saved;
+    }
+
+    @Override
+    public void createConductor(ConductorRequestDto request) {
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request body is required");
+        }
+        String busNumber = request.getBusNumber();
+        if (busNumber == null || busNumber.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "busNumber is required");
+        }
+        if (userRepository.existsByUserId(busNumber)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Conductor with this bus number already exists");
+        }
+
+        authServiceClient.registerUser(busNumber, null, "1234", "CONDUCTOR");
     }
 
     private String generateDefaultPassword(User user) {

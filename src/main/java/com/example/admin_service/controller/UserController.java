@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.admin_service.dto.ConductorRequestDto;
 import com.example.admin_service.dto.UserRequestDto;
 import com.example.admin_service.dto.UserResponseDto;
 import com.example.admin_service.model.User;
@@ -50,6 +51,12 @@ public class UserController {
         String password = request.resolvePassword();
         User created = userService.create(user, password);
         return ResponseEntity.status(HttpStatus.CREATED).body(UserResponseDto.fromEntity(created));
+    }
+
+    @PostMapping("/conductors")
+    public ResponseEntity<Void> createConductor(@RequestBody ConductorRequestDto request) {
+        userService.createConductor(request);
+        return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
 }
