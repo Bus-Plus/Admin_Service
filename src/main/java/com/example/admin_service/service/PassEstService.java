@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.admin_service.dto.PassEstRequestDto;
@@ -123,8 +124,7 @@ public class PassEstService implements IPassEstService {
         PassEst passEst = new PassEst();
         passEst.setPassId(dto.getPassId());
         passEst.setUserId(dto.getUserId());
-        passEst.setFromLocation(dto.getFromLocation());
-        passEst.setToLocation(dto.getToLocation());
+        applyRouteStops(passEst, dto.getFromLocation(), dto.getToLocation(), passTypeName);
 
         LocalDateTime now = LocalDateTime.now();
         passEst.setCreatedAt(dto.getCreatedAt() == null ? now : dto.getCreatedAt());
@@ -145,13 +145,38 @@ public class PassEstService implements IPassEstService {
         return value;
     }
 
+    private boolean requiresRouteStops(String passTypeName) {
+        return "College Student Concession Pass".equals(passTypeName)
+                || "Point-to-Point Monthly Pass".equals(passTypeName)
+                || "Free Student Pass".equals(passTypeName);
+    }
+
+    private void applyRouteStops(PassEst passEst, String fromLocation, String toLocation, String passTypeName) {
+        if (requiresRouteStops(passTypeName)) {
+            if (!StringUtils.hasText(fromLocation) || !StringUtils.hasText(toLocation)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "fromLocation and toLocation are required for pass type " + passTypeName);
+            }
+            String fromTrimmed = fromLocation.trim();
+            String toTrimmed = toLocation.trim();
+            if (fromTrimmed.equalsIgnoreCase(toTrimmed)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "fromLocation and toLocation must be different for pass type " + passTypeName);
+            }
+            passEst.setFromLocation(fromTrimmed);
+            passEst.setToLocation(toTrimmed);
+        } else {
+            passEst.setFromLocation(null);
+            passEst.setToLocation(null);
+        }
+    }
+
     @Override
     public PassEst updateFromDto(String id, PassEstRequestDto dto) {
         PassEst existing = getById(id);
         existing.setPassId(dto.getPassId());
         existing.setUserId(dto.getUserId());
-        existing.setFromLocation(normalizeNullable(dto.getFromLocation()));
-        existing.setToLocation(normalizeNullable(dto.getToLocation()));
+        applyRouteStops(existing, dto.getFromLocation(), dto.getToLocation(), dto.getPassTypeName());
 
         existing.setCreatedAt(dto.getCreatedAt() == null ? existing.getCreatedAt() : dto.getCreatedAt());
 

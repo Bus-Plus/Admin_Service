@@ -49,9 +49,10 @@ public class UserService implements IUserService {
         if (userRepository.existsByUserId(user.getUserId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "External user_id already exists");
         }
-        if (userRepository.existsByEmail(user.getEmail())) {
+        if (user.getEmail() != null){ 
+            if (userRepository.existsByEmail(user.getEmail())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email already exists");
-        }
+        }}
 
         String safePassword = (password == null || password.isBlank()) ? generateDefaultPassword(user) : password;
         String roleName = "USER";
