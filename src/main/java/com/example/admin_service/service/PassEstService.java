@@ -138,13 +138,6 @@ public class PassEstService implements IPassEstService {
         return create(passEst);
     }
 
-    private String normalizeNullable(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        return value;
-    }
-
     private boolean requiresRouteStops(String passTypeName) {
         return "College Student Concession Pass".equals(passTypeName)
                 || "Point-to-Point Monthly Pass".equals(passTypeName)
