@@ -22,8 +22,6 @@ public class JwtTokenProvider {
     public JwtTokenProvider(@Value("${jwt.secret}") String secret,
                             @Value("${jwt.expiration:3600000}") long validityInMilliseconds) {
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-        System.out.println("🔐 JWT SECRET LOADED: " + secret);
-System.out.println("🔐 SECRET LENGTH: " + secret.length());
     }
 
     // Token creation is handled elsewhere. This provider only validates incoming tokens and reads the role claim.
