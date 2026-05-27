@@ -23,5 +23,7 @@ public interface IPassEstService {
 
     PassEst renewExpiry(String id, String passTypeName);
 
+    PassEst renewExpiryById(String id);
+
     void delete(String id);
 }

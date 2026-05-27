@@ -80,4 +80,18 @@ public class PassEstResponseDto {
     public void setExpiry(LocalDateTime expiry) {
         this.expiry = expiry;
     }
+
+    public static PassEstResponseDto fromEntity(com.example.admin_service.model.PassEst passEst) {
+        if (passEst == null) {
+            return null;
+        }
+        return new PassEstResponseDto(
+                passEst.getId(),
+                passEst.getPassId(),
+                passEst.getUserId(),
+                passEst.getFromLocation(),
+                passEst.getToLocation(),
+                passEst.getCreatedAt(),
+                passEst.getExpiry());
+    }
 }

@@ -104,6 +104,21 @@ public class PassEstService implements IPassEstService {
     }
 
     @Override
+    public PassEst renewExpiryById(String id) {
+        PassEst existing = getById(id);
+        if (existing.getPassId() == null || existing.getPassId().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Stored pass record does not contain a valid pass type id");
+        }
+
+        PassType storedPassType = passTypeRepository.findById(existing.getPassId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Pass type id '" + existing.getPassId() + "' stored on this pass could not be found"));
+
+        return renewExpiry(id, storedPassType.getPassType());
+    }
+
+    @Override
     public PassEst createFromDto(PassEstRequestDto dto) {
         if (dto == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pass payload is required");

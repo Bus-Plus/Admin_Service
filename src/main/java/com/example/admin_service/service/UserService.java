@@ -72,6 +72,9 @@ public class UserService implements IUserService {
         if (busNumber == null || busNumber.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "busNumber is required");
         }
+        if (!busNumber.matches("\\d{4}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "busNumber must be exactly 4 digits");
+        }
         if (userRepository.existsByUserId(busNumber)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Conductor with this bus number already exists");
         }

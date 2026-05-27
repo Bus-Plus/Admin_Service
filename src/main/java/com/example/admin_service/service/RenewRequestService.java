@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -37,6 +39,11 @@ public class RenewRequestService implements IRenewRequestService {
     @Override
     public List<RenewRequest> getAll() {
         return renewRequestRepository.findAll();
+    }
+
+    @Override
+    public Page<RenewRequest> getAll(RenewRequestStatus status, Pageable pageable) {
+        return renewRequestRepository.findByStatus(status, pageable);
     }
 
     @Override
@@ -115,13 +122,14 @@ public class RenewRequestService implements IRenewRequestService {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime expiry = existingPass.getExpiry();
 
-        if (!expiryIsRenewable(expiry, now)) {
+        if (!isExpiryRenewable(expiry, now)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Renewal not allowed before 15 days to current expiry");
+                    "Renewal only allowed when expiry has passed or is within 15 days of current expiry");
         }
     }
 
-    private boolean expiryIsRenewable(LocalDateTime expiry, LocalDateTime now) {
+    private boolean isExpiryRenewable(LocalDateTime expiry, LocalDateTime now) {
+        // Allow renewal when the pass is already expired or when the expiry is within 15 days from now.
         return expiry == null || !expiry.isAfter(now) || !expiry.isAfter(now.plusDays(15));
     }
 }

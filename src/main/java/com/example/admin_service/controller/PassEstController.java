@@ -51,8 +51,8 @@ public class PassEstController {
     }
 
     @PostMapping("/{id}/renew")
-    public ResponseEntity<PassEstResponseDto> renewExpiry(@PathVariable String id, @RequestBody PassEstRequestDto request) {
-        PassEst renewed = passEstService.renewExpiry(id, request.getPassTypeName());
+    public ResponseEntity<PassEstResponseDto> renew(@PathVariable String id) {
+        PassEst renewed = passEstService.renewExpiryById(id);
         return ResponseEntity.ok(toDto(renewed));
     }
 
